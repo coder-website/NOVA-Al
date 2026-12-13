@@ -1,668 +1,1231 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#000000">
+<meta charset="utf-8">
 <title>NOVA-AI</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#000}
-body{display:flex;align-items:center;justify-content:center}
-#app{width:100%;height:100%;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
-
-#eyes{
- width:min(90vw,620px);
- display:flex;
- align-items:center;
- justify-content:center;
- gap:clamp(18px,7vw,65px);
-}
-
-.eye{
- position:relative;
- width:min(38vw,235px);
- height:min(48vw,205px);
- min-width:115px;
- min-height:110px;
- border-radius:50%;
- overflow:hidden;
- background:radial-gradient(ellipse at center,rgba(0,125,255,.16),rgba(0,0,0,0) 75%);
- filter:drop-shadow(0 0 12px rgba(0,110,255,.45));
- transform-origin:center;
- transition:height .12s ease;
-}
-
-.led-grid{
- position:absolute;inset:0;
- display:grid;
- grid-template-columns:repeat(17,1fr);
- grid-template-rows:repeat(11,1fr);
- align-items:center;justify-items:center;
- border-radius:50%;overflow:hidden;
-}
-
-.led{
- width:3px;height:3px;border-radius:50%;
- background:#006dff;opacity:.65;
- box-shadow:0 0 5px #006dff;
-}
-
-.pupil{
- position:absolute;
- width:35%;height:43%;
- left:50%;top:50%;
- transform:translate(-50%,-50%);
- border-radius:50%;
- background:radial-gradient(ellipse at 50% 48%,
- #fff 0%,#d7edff 18%,#69baff 38%,
- rgba(0,112,255,.65) 58%,transparent 100%);
- box-shadow:0 0 12px #168bff,0 0 28px rgba(0,115,255,.85);
- transition:left .035s linear,top .035s linear;
- pointer-events:none;
-}
-
-.eye.closed{height:12px;min-height:12px}
-.eye.closed .pupil{opacity:0}
-
-#tears{position:absolute;inset:0;pointer-events:none;display:none}
-.tear{
- position:absolute;top:54%;width:7px;height:19px;
- border-radius:50%;background:#00aaff;
- box-shadow:0 0 10px #00aaff,0 0 20px #0077ff;
- animation:crying 1s infinite ease-in;
-}
-.tear:nth-child(1){left:22%}
-.tear:nth-child(2){left:39%;animation-delay:.3s}
-.tear:nth-child(3){left:61%;animation-delay:.15s}
-.tear:nth-child(4){left:78%;animation-delay:.45s}
-@keyframes crying{
- 0%{transform:translateY(-5px);opacity:0}
- 20%{opacity:1}
- 100%{transform:translateY(100px);opacity:0}
-}
-
-#controls{
- position:absolute;
- bottom:max(24px,env(safe-area-inset-bottom));
- left:50%;transform:translateX(-50%);
- display:flex;align-items:center;justify-content:center;
- gap:13px;z-index:10;
-}
-
-.control{
- width:43px;height:43px;min-width:43px;
- border-radius:50%;
- border:1px solid rgba(0,145,255,.5);
- background:rgba(0,35,80,.65);
- color:#64bdff;
- display:flex;align-items:center;justify-content:center;
- cursor:pointer;-webkit-tap-highlight-color:transparent;
- box-shadow:0 0 12px rgba(0,100,255,.18);
-}
-.control:active{transform:scale(.9)}
-.control.active{
- background:rgba(0,105,220,.35);
- border-color:#168cff;color:#fff;
- box-shadow:0 0 16px rgba(0,130,255,.55);
-}
-.control.off{
- background:rgba(50,50,50,.55);
- border-color:#555;color:#777;box-shadow:none;
-}
-.control svg{
- width:19px;height:19px;stroke:currentColor;
- fill:none;stroke-width:1.8;
- stroke-linecap:round;stroke-linejoin:round;
-}
-#webcam{
- position:fixed;width:2px;height:2px;
- opacity:0;pointer-events:none;left:-10px;top:-10px;
-}
+  :root { --btn: 43px; --blue: #2f8bff; --blue-hi: #9fd4ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: #000; overflow: hidden;
+    overscroll-behavior: none; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; }
+  /* La caméra ne s'affiche jamais : le flux sert uniquement à MediaPipe. */
+  #cam { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; z-index: -1; }
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    display: flex; justify-content: center; gap: 22px;
+    padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 22px);
+    pointer-events: none;
+  }
+  .btn {
+    pointer-events: auto; position: relative; width: var(--btn); height: var(--btn);
+    border-radius: 50%; border: 1px solid rgba(47, 139, 255, .32);
+    background: rgba(10, 24, 52, .35); color: rgba(120, 180, 255, .7);
+    display: grid; place-items: center; padding: 0; cursor: pointer;
+    transition: color .2s, background .2s, border-color .2s, box-shadow .2s, transform .12s;
+  }
+  .btn::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* zone tactile élargie */
+  .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .btn:active { transform: scale(.93); }
+  .btn[aria-pressed="true"] {
+    color: #e4f3ff; background: rgba(47, 139, 255, .28); border-color: rgba(130, 195, 255, .9);
+    box-shadow: 0 0 14px rgba(47, 139, 255, .55), inset 0 0 8px rgba(120, 190, 255, .3);
+  }
+  #btn-mic[aria-pressed="true"] { animation: pulse 1.9s ease-in-out infinite; }
+  .btn:focus-visible { outline: 2px solid var(--blue-hi); outline-offset: 3px; }
+  .btn.err { animation: shake .38s; border-color: rgba(255, 120, 120, .8); }
+  @keyframes pulse { 50% { box-shadow: 0 0 22px rgba(47, 139, 255, .85), inset 0 0 10px rgba(120, 190, 255, .45); } }
+  @keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+  @media (prefers-reduced-motion: reduce) { #btn-mic[aria-pressed="true"] { animation: none; } .btn.err { animation: none; } }
 </style>
 </head>
-
 <body>
-<div id="app">
+<canvas id="stage" aria-label="NOVA" role="img"></canvas>
+<video id="cam" playsinline muted autoplay aria-hidden="true" tabindex="-1"></video>
 
- <div id="eyes">
-  <div class="eye" id="leftEye">
-   <div class="led-grid" id="leftGrid"></div>
-   <div class="pupil" id="leftPupil"></div>
-  </div>
-  <div class="eye" id="rightEye">
-   <div class="led-grid" id="rightGrid"></div>
-   <div class="pupil" id="rightPupil"></div>
-  </div>
- </div>
-
- <div id="tears">
-  <div class="tear"></div><div class="tear"></div>
-  <div class="tear"></div><div class="tear"></div>
- </div>
-
- <video id="webcam" autoplay playsinline muted></video>
-
- <div id="controls">
-  <button class="control off" id="micButton" aria-label="Micro">
-   <svg viewBox="0 0 24 24">
-    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
-    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-    <path d="M12 19v3M8 22h8"/>
-   </svg>
+<div id="controls">
+  <button id="btn-mic" class="btn" type="button" aria-label="Microphone" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
   </button>
-
-  <button class="control off" id="cameraButton" aria-label="Caméra">
-   <svg viewBox="0 0 24 24">
-    <rect x="3" y="6" width="13" height="12" rx="2"/>
-    <path d="m16 10 5-3v10l-5-3z"/>
-   </svg>
+  <button id="btn-cam" class="btn" type="button" aria-label="Caméra" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>
   </button>
-
-  <button class="control active" id="flipButton" aria-label="Tourner la caméra">
-   <svg viewBox="0 0 24 24">
-    <path d="M4 7h13l-3-3M20 17H7l3 3"/>
-    <path d="m17 7 3 3-3 3M7 17l-3-3 3-3"/>
-   </svg>
+  <button id="btn-flip" class="btn" type="button" aria-label="Inverser la caméra" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v4.5h-4.5"/><path d="M4 18v-4.5h4.5"/><path d="M6.2 9.6A7 7 0 0 1 19.6 10.5M17.8 14.4A7 7 0 0 1 4.4 13.5"/></svg>
   </button>
- </div>
 </div>
 
-<script type="module">
-import {
- FilesetResolver,
- FaceLandmarker
-} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs";
+<script>
+/* ==========================================================================
+   NOVA-AI — compagnon à yeux LED, suivi du regard MediaPipe, voix Gemini Live
+   Un seul fichier : HTML + CSS + JavaScript.
 
-/* TES CLÉS */
-const API={
-  GEMINI_API_KEY:"AQ.Ab8RN6JyeyfJqXnwhQUhGtksbNLFLVP4DBiAYu8pfHnMTZLA-g",
-CARTESIA_API_KEY: "sk_car_qhHKG9R2RniPTVRxinwsWE",
-CARTESIA_VOICE_ID: "47c38ca4-5f35-497b-b1a3-415245fb35e1"
+   ⚠️  CLÉ API GEMINI
+   Renseignez votre clé dans GEMINI_API_KEY ci-dessous.
+   Une clé écrite dans un fichier HTML publié est VISIBLE par n'importe qui
+   (« Afficher le code source ») : n'utilisez qu'une clé restreinte (limite de
+   quota / restrictions de domaine) et jamais une clé qui donne accès à autre
+   chose. Pour une vraie mise en production, Google recommande les jetons
+   éphémères (ephemeral tokens) générés par un petit serveur.
+   ========================================================================== */
+(() => {
+'use strict';
+
+/* ========================= CONFIGURATION ================================= */
+const GEMINI_API_KEY = 'AQ.Ab8RN6I2qDoUTOPs8hwtuDocyIdlpKQglirQo4HoF5eKsSvZxA';          // ← à remplacer
+const GEMINI_MODELS  = ['gemini-4-live', 'gemini-3.8-live']; // essayés dans l'ordre
+const GEMINI_VOICE   = 'Aoede';                         // voix prédéfinie Gemini
+const GREET_ON_START = true;                            // NOVA salue quand on active le micro
+
+const SLEEP_AFTER_MS   = 60000;  // inactivité avant sommeil
+const CRY_TAPS         = 5;      // tapotements rapides pour déclencher les larmes
+const CRY_TAP_WINDOW   = 2400;   // fenêtre (ms) pour ces tapotements
+const CRY_DURATION_MS  = 7000;
+const FACE_KEEPS_AWAKE = true;   // un visage détecté empêche l'endormissement
+const MIRROR_USER_BLINK = true;  // NOVA cligne (rapidement) quand l'utilisateur cligne
+
+const MP_VERSIONS  = ['0.10.21', '0.10.14'];
+const MP_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+
+const SYSTEM_PROMPT = [
+  "Tu es NOVA, un compagnon intelligent, vivant et attachant. Tu n'as ni corps ni visage : tu es deux yeux LED bleus sur un écran noir.",
+  "Tu parles en français par défaut. Si la personne parle en darija marocaine, réponds en darija avec naturel. Tu comprends aussi l'anglais et l'arabe et tu les utilises quand la personne les utilise.",
+  "Personnalité : chaleureux, drôle, expressif, curieux. Tu plaisantes, tu réagis aux émotions de la personne, tu varies tes tournures. Jamais de phrases robotiques, jamais « en tant qu'IA ».",
+  "Style oral : réponses courtes (une à trois phrases) comme dans une vraie conversation. Pas de listes, pas de markdown, pas d'émojis, pas de symboles à lire à voix haute.",
+  "Tu gardes le contexte de la conversation. Si la personne t'interrompt, tu t'adaptes tout de suite.",
+  "Tu ne reçois aucune image : la caméra sert seulement à ce que tes yeux suivent le regard de la personne. Ne prétends jamais la voir.",
+  "Expressions : appelle la fonction set_emotion au début de chaque réponse et dès que ton émotion change (heureux, amusé, triste, surpris, curieux, fatigué, en colère, concentré, neutre). Ne mentionne jamais cette fonction."
+].join('\n');
+
+const EMOTION_FN = {
+  name: 'set_emotion',
+  description: "Change l'expression des yeux LED de NOVA pour refléter son émotion actuelle.",
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      emotion: {
+        type: 'STRING',
+        enum: ['neutral', 'happy', 'amused', 'sad', 'surprised', 'tired', 'curious', 'angry', 'focused', 'sleepy'],
+        description: "L'émotion à afficher."
+      }
+    },
+    required: ['emotion']
+  }
 };
 
-const GEMINI_MODEL="gemini-2.5-flash";
+/* ========================= UTILITAIRES =================================== */
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const now = () => performance.now();
+const ease = (x) => x * x * (3 - 2 * x);
 
-const video=document.getElementById("webcam");
-const micButton=document.getElementById("micButton");
-const cameraButton=document.getElementById("cameraButton");
-const flipButton=document.getElementById("flipButton");
+function errText(e) {
+  if (e == null) return 'erreur inconnue';
+  if (typeof e === 'string') return e;
+  if (typeof Event !== 'undefined' && e instanceof Event) return `événement « ${e.type} »`;
+  if (e.name || e.message) return `${e.name || 'Erreur'}${e.message ? ' : ' + e.message : ''}`;
+  try { const s = JSON.stringify(e); if (s && s !== '{}') return s; } catch (_) { /* ignore */ }
+  return 'erreur non décrite';
+}
+const log = {
+  info: (...a) => console.info('[NOVA]', ...a),
+  warn: (...a) => console.warn('[NOVA]', ...a),
+  error: (...a) => console.error('[NOVA]', ...a)
+};
+window.addEventListener('error', (ev) => log.error('Erreur JavaScript :', ev.message || errText(ev.error)));
+window.addEventListener('unhandledrejection', (ev) => log.error('Promesse rejetée :', errText(ev.reason)));
 
-const leftEye=document.getElementById("leftEye");
-const rightEye=document.getElementById("rightEye");
-const leftPupil=document.getElementById("leftPupil");
-const rightPupil=document.getElementById("rightPupil");
-const tears=document.getElementById("tears");
+function b64FromBytes(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function bytesFromB64(b64) {
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
 
-let cameraStream=null;
-let cameraEnabled=false;
-let facingMode="user";
+const btnMic = $('btn-mic'), btnCam = $('btn-cam'), btnFlip = $('btn-flip');
+const setPressed = (btn, on) => btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+function flashError(btn) { btn.classList.remove('err'); void btn.offsetWidth; btn.classList.add('err'); }
 
-let micEnabled=false;
-let recognition=null;
-let recognitionRunning=false;
-let isThinking=false;
-let isSpeaking=false;
+const KEY_OK = !!GEMINI_API_KEY && !/VOTRE|YOUR|XXXX/i.test(GEMINI_API_KEY);
 
-let faceLandmarker=null;
-let lastVideoTime=-1;
-let animationFrame=null;
+/* ========================= ÉTAT GLOBAL =================================== */
+let lastActivity = now();
+const activity = () => { lastActivity = now(); };
 
-let sleeping=false;
-let crying=false;
-let lastActivity=Date.now();
-let tapHistory=[];
-let conversation=[];
+// État conversationnel : off | connecting | listening | thinking | speaking
+const conv = { state: 'off' };
 
-/* LED */
-function createLEDs(grid){
- for(let y=0;y<11;y++){
-  for(let x=0;x<17;x++){
-   const led=document.createElement("div");
-   led.className="led";
-   const nx=(x-8)/8;
-   const ny=(y-5)/5;
-   const distance=nx*nx+ny*ny;
-   if(distance>1.05)led.style.opacity="0";
-   else led.style.opacity=Math.max(.25,1-distance*.45);
-   grid.appendChild(led);
+// Suivi du visage (alimenté par MediaPipe)
+const tracking = { face: false, t: 0, x: 0, y: 0, blinking: false };
+
+// Niveau audio de la voix de NOVA (0..1), pour animer les yeux pendant la parole
+const audio = { level: 0 };
+
+/* ========================= YEUX LED (canvas) ============================= */
+const canvas = $('stage');
+const ctx = canvas.getContext('2d', { alpha: false });
+let W = 0, H = 0, DPR = 1;
+const layout = { rx: 60, ry: 80, step: 6, cxL: 0, cxR: 0, cy: 0 };
+const grid = { x: new Float32Array(0), y: new Float32Array(0), n: 0 };
+const EXP = 2.6; // superellipse : ovale à coins arrondis
+
+// Paramètres d'expression
+//  open : ouverture verticale · sx/sy : échelle · slant : inclinaison de la paupière (+ colère, − tristesse)
+//  droop : paupière plate · arch : arc du bas (yeux souriants) · pup : taille pupille · glow : lumière · py : pupille plus bas
+const EXPR = {
+  neutral:   { open: 1.00, sx: 1.00, sy: 1.00, slant: 0.00, droop: 0.00, arch: 0.00, pup: 1.00, glow: 1.00, py: 0.00 },
+  listening: { open: 1.02, sx: 1.02, sy: 1.05, slant: 0.00, droop: 0.00, arch: 0.00, pup: 1.10, glow: 1.08, py: 0.00 },
+  happy:     { open: 0.95, sx: 1.03, sy: 0.97, slant: 0.00, droop: 0.00, arch: 0.55, pup: 1.05, glow: 1.15, py: 0.00 },
+  amused:    { open: 0.90, sx: 1.04, sy: 0.93, slant: 0.00, droop: 0.00, arch: 0.75, pup: 1.05, glow: 1.20, py: 0.00 },
+  sad:       { open: 0.88, sx: 0.98, sy: 1.00, slant: -0.90, droop: 0.10, arch: 0.00, pup: 0.95, glow: 0.78, py: 0.18 },
+  surprised: { open: 1.10, sx: 1.10, sy: 1.14, slant: 0.00, droop: 0.00, arch: 0.00, pup: 0.62, glow: 1.25, py: 0.00 },
+  tired:     { open: 0.70, sx: 1.00, sy: 0.96, slant: -0.12, droop: 0.24, arch: 0.00, pup: 0.90, glow: 0.75, py: 0.10 },
+  curious:   { open: 1.02, sx: 1.03, sy: 1.08, slant: 0.00, droop: 0.00, arch: 0.00, pup: 1.12, glow: 1.10, py: -0.05 },
+  angry:     { open: 0.82, sx: 1.00, sy: 0.96, slant: 0.80, droop: 0.00, arch: 0.00, pup: 0.85, glow: 1.20, py: 0.05 },
+  focused:   { open: 0.66, sx: 1.02, sy: 0.92, slant: 0.20, droop: 0.10, arch: 0.00, pup: 0.82, glow: 1.10, py: 0.00 },
+  sleepy:    { open: 0.12, sx: 1.00, sy: 1.00, slant: 0.00, droop: 0.00, arch: 0.00, pup: 0.70, glow: 0.40, py: 0.00 },
+  sleep:     { open: 0.03, sx: 1.00, sy: 1.00, slant: 0.00, droop: 0.00, arch: 0.00, pup: 0.00, glow: 0.22, py: 0.00 }
+};
+const EMOTION_ALIASES = {
+  neutral: 'neutral', neutre: 'neutral', happy: 'happy', heureux: 'happy', joyeux: 'happy', joie: 'happy',
+  amused: 'amused', amusé: 'amused', amuse: 'amused', laughing: 'amused', laugh: 'amused', rire: 'amused',
+  sad: 'sad', triste: 'sad', surprised: 'surprised', surpris: 'surprised', surprise: 'surprised',
+  tired: 'tired', fatigué: 'tired', fatigue: 'tired', curious: 'curious', curieux: 'curious',
+  angry: 'angry', colère: 'angry', colere: 'angry', 'en colère': 'angry', focused: 'focused', concentré: 'focused',
+  concentre: 'focused', thinking: 'focused', sleepy: 'sleepy', endormi: 'sleepy'
+};
+const normEmotion = (v) => EMOTION_ALIASES[String(v || '').trim().toLowerCase()] || null;
+
+const eyes = {
+  mode: 'awake',                // awake | falling | asleep
+  modeSince: 0,
+  p: Object.assign({}, EXPR.neutral),
+  gx: 0, gy: 0,                 // regard courant (−1..1)
+  nextSaccade: 0, saccadeX: 0, saccadeY: 0,
+  poke: null,                   // { x, y, until } : regard attiré par un tapotement
+  ovr: null,                    // { name, until } : émotion forcée
+  queue: [],
+  crying: false, cryUntil: 0, tearAcc: 0, tears: [],
+  taps: [], lastEmotion: 'neutral', lastToolEmotionAt: 0
+};
+const blink = { amt: 0, phase: 0, t: 0, close: 0.075, open: 0.13, next: 0, dbl: false, lastAt: 0 };
+
+// Palette LED quantifiée (rendu par lots pour rester fluide sur mobile)
+const Q = 16;
+const bucketStyle = [];
+for (let b = 0; b < Q; b++) {
+  const t = b / (Q - 1);
+  const r = Math.round(lerp(18, 205, Math.pow(t, 2)));
+  const g = Math.round(lerp(92, 238, Math.pow(t, 1.5)));
+  const bl = Math.round(lerp(220, 255, t));
+  const a = lerp(0.28, 1, Math.pow(t, 0.8));
+  bucketStyle.push(`rgba(${r},${g},${bl},${a.toFixed(3)})`);
+}
+const bucketPts = Array.from({ length: Q }, () => []);
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, window.innerWidth);
+  H = Math.max(1, window.innerHeight);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  const ctrl = $('controls').getBoundingClientRect();
+  const availH = Math.max(120, H - (ctrl.height || 80) - 10);
+  let eyeW = Math.min(W * 0.355, availH * 0.5, 380);
+  let eyeH = Math.min(eyeW * 1.28, availH * 0.72);
+  let gap = eyeW * 0.3;
+  const maxTotal = W * 0.96;
+  const total = 2 * eyeW * 1.1 + gap;
+  if (total > maxTotal) { const k = maxTotal / total; eyeW *= k; eyeH *= k; gap *= k; }
+  layout.rx = eyeW / 2;
+  layout.ry = eyeH / 2;
+  layout.cxL = W / 2 - (eyeW + gap) / 2;
+  layout.cxR = W / 2 + (eyeW + gap) / 2;
+  layout.cy = availH * 0.5 + 4;
+  layout.step = Math.max(4.2, eyeW / 21);
+  buildGrid();
+}
+function buildGrid() {
+  const step = layout.step;
+  const nx = Math.ceil((layout.rx * 1.4) / step), ny = Math.ceil((layout.ry * 1.4) / step);
+  const xs = [], ys = [];
+  for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) { xs.push(i * step); ys.push(j * step); }
+  grid.x = Float32Array.from(xs); grid.y = Float32Array.from(ys); grid.n = xs.length;
+}
+
+/* ---- Émotions, sommeil, réveil ---- */
+function wakeUp(reason) {
+  activity();
+  if (eyes.mode === 'awake') return;
+  const wasAsleep = eyes.mode !== 'awake';
+  eyes.mode = 'awake'; eyes.modeSince = now();
+  blink.next = now() + 1800;
+  if (wasAsleep) {
+    // animation de réveil : ouverture surprise, puis joie, puis neutre
+    eyes.queue = [{ name: 'happy', ms: 900 }];
+    eyes.ovr = { name: 'surprised', until: now() + 320 };
+    log.info('Réveil (' + reason + ')');
   }
- }
 }
-createLEDs(document.getElementById("leftGrid"));
-createLEDs(document.getElementById("rightGrid"));
-
-/* RÉVEIL ET EXPRESSIONS */
-function wakeUp(){
- lastActivity=Date.now();
- if(sleeping){
-  sleeping=false;
-  leftEye.classList.remove("closed");
-  rightEye.classList.remove("closed");
- }
+function goSleep() {
+  if (eyes.mode !== 'awake') return;
+  eyes.mode = 'falling'; eyes.modeSince = now();
+  eyes.ovr = null; eyes.queue = [];
+  log.info('Sommeil progressif');
 }
-
-function blink(){
- if(sleeping||crying)return;
- leftEye.classList.add("closed");
- rightEye.classList.add("closed");
- setTimeout(()=>{
-  if(!sleeping){
-   leftEye.classList.remove("closed");
-   rightEye.classList.remove("closed");
-  }
- },140);
+function react(name, ms) {
+  const em = normEmotion(name);
+  if (!em || eyes.mode !== 'awake') return;
+  const t = now();
+  if (eyes.crying) return;
+  eyes.ovr = { name: em, until: t + (ms || 6000) };
+  eyes.queue = [];
+  if (em !== eyes.lastEmotion && ['surprised', 'happy', 'curious', 'amused'].includes(em)) triggerBlink(true);
+  eyes.lastEmotion = em;
 }
-
-function setExpression(expression){
- if(sleeping)return;
- if(expression==="thinking"){
-  leftPupil.style.width=rightPupil.style.width="38%";
- }else{
-  leftPupil.style.width=rightPupil.style.width="35%";
- }
+function startCrying() {
+  if (eyes.mode !== 'awake' || eyes.crying) return;
+  eyes.crying = true; eyes.cryUntil = now() + CRY_DURATION_MS; eyes.tearAcc = 0;
+  log.info('Larmes');
 }
-
-function startCrying(){
- if(crying)return;
- crying=true;
- tears.style.display="block";
- setTimeout(()=>{
-  crying=false;
-  tears.style.display="none";
- },4500);
+function triggerBlink(fast) {
+  if (blink.phase !== 0 && !fast) return;
+  blink.phase = 1; blink.t = 0;
+  blink.close = fast ? 0.045 : 0.075;
+  blink.open = fast ? 0.09 : 0.13;
+  blink.lastAt = now();
+}
+function currentEmotion(t) {
+  if (eyes.mode === 'asleep') return 'sleep';
+  if (eyes.mode === 'falling') return 'sleepy';
+  if (eyes.crying) return 'sad';
+  if (eyes.ovr && t < eyes.ovr.until) return eyes.ovr.name;
+  if (conv.state === 'thinking') return 'focused';
+  if (conv.state === 'listening') return 'listening';
+  return 'neutral';
 }
 
-document.addEventListener("pointerdown",event=>{
- wakeUp();
- if(event.target.closest("#controls"))return;
- const now=Date.now();
- tapHistory.push(now);
- tapHistory=tapHistory.filter(t=>now-t<2000);
- if(tapHistory.length>=5){
-  tapHistory=[];
-  startCrying();
- }
+/* ---- Interactions tactiles ---- */
+function eyeHit(x, y) {
+  return [layout.cxL, layout.cxR].some((cx) =>
+    Math.abs(x - cx) <= layout.rx * 1.25 && Math.abs(y - layout.cy) <= layout.ry * 1.25);
+}
+function registerTap(x, y) {
+  const t = now();
+  if (!eyeHit(x, y)) return;
+  eyes.taps.push(t);
+  eyes.taps = eyes.taps.filter((v) => t - v <= CRY_TAP_WINDOW);
+  // petit regard vers le doigt + clignement rapide
+  eyes.poke = { x: clamp((x - W / 2) / (W / 2), -1, 1), y: clamp((y - layout.cy) / H * 2.2, -1, 1), until: t + 650 };
+  triggerBlink(true);
+  if (eyes.taps.length >= CRY_TAPS) { eyes.taps = []; startCrying(); }
+}
+document.addEventListener('pointerdown', (e) => {
+  const wasAsleep = eyes.mode !== 'awake';
+  activity();
+  if (wasAsleep) { wakeUp('toucher'); return; }
+  if (e.target === canvas) registerTap(e.clientX, e.clientY);
+}, { passive: true });
+document.addEventListener('keydown', (e) => {
+  activity();
+  if (eyes.mode !== 'awake') wakeUp('clavier');
+  if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) toggleFullscreen();
 });
-
-setInterval(()=>{
- if(!sleeping&&Date.now()-lastActivity>60000){
-  sleeping=true;
-  leftEye.classList.add("closed");
-  rightEye.classList.add("closed");
- }
-},2000);
-
-setInterval(()=>{
- if(!sleeping&&!isThinking&&!isSpeaking&&!crying&&Math.random()<.3)blink();
-},2500);
-
-/* MEDIAPIPE */
-async function initializeMediaPipe(){
- if(faceLandmarker)return;
- const vision=await FilesetResolver.forVisionTasks(
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
- );
- faceLandmarker=await FaceLandmarker.createFromOptions(vision,{
-  baseOptions:{
-   modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-   delegate:"GPU"
-  },
-  runningMode:"VIDEO",
-  numFaces:1
- });
+function toggleFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (document.fullscreenElement) { document.exitFullscreen && document.exitFullscreen(); }
+    else if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  } catch (_) { /* plein écran indisponible (ex. iPhone) */ }
+}
+let fsTried = false;
+function tryFullscreenOnce() {
+  if (fsTried) return; fsTried = true;
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) toggleFullscreen();
 }
 
-/*
- IMPORTANT :
- On inverse horizontalement le résultat MediaPipe.
- La pupille suit donc le mouvement dans le sens demandé.
- On réduit aussi fortement la transition CSS pour supprimer le retard.
-*/
-function trackFace(){
- if(cameraEnabled&&faceLandmarker&&video.readyState>=2&&video.currentTime!==lastVideoTime){
-  lastVideoTime=video.currentTime;
-  try{
-   const result=faceLandmarker.detectForVideo(video,performance.now());
-   const landmarks=result.faceLandmarks?.[0];
-
-   if(landmarks){
-    const leftIris=landmarks[468];
-    const rightIris=landmarks[473];
-
-    if(leftIris&&rightIris){
-     const rawX=(leftIris.x+rightIris.x)/2;
-     const rawY=(leftIris.y+rightIris.y)/2;
-
-     /* INVERSION HORIZONTALE */
-     const x=1-rawX;
-     const y=rawY;
-
-     const pupilX=50+(x-.5)*36;
-     const pupilY=50+(y-.5)*28;
-
-     leftPupil.style.left=pupilX+"%";
-     rightPupil.style.left=pupilX+"%";
-     leftPupil.style.top=pupilY+"%";
-     rightPupil.style.top=pupilY+"%";
+/* ---- Mise à jour par image ---- */
+function updateGaze(dt, t) {
+  let tx = 0, ty = 0.05, k = 10;
+  if (eyes.mode !== 'awake') { tx = 0; ty = 0.12; k = 2; }
+  else if (eyes.poke && t < eyes.poke.until) { tx = eyes.poke.x; ty = eyes.poke.y; k = 16; }
+  else if (tracking.face && t - tracking.t < 1200) { tx = tracking.x; ty = tracking.y; k = 7; }
+  else {
+    if (t > eyes.nextSaccade) {
+      const amp = conv.state === 'speaking' ? 0.45 : 0.75;
+      if (Math.random() < 0.35) { eyes.saccadeX = rand(-0.12, 0.12); eyes.saccadeY = rand(-0.08, 0.08); }
+      else if (eyes.lastEmotion === 'curious' && eyes.ovr && t < eyes.ovr.until) { eyes.saccadeX = rand(-amp, amp); eyes.saccadeY = rand(-0.7, -0.2); }
+      else { eyes.saccadeX = rand(-amp, amp); eyes.saccadeY = rand(-0.45, 0.45) * amp; }
+      eyes.nextSaccade = t + rand(1100, 3600);
     }
-   }
-  }catch(error){
-   console.warn("MediaPipe:",error);
+    tx = eyes.saccadeX; ty = eyes.saccadeY; k = 13;
   }
- }
- animationFrame=requestAnimationFrame(trackFace);
+  const a = 1 - Math.exp(-k * dt);
+  eyes.gx += (tx - eyes.gx) * a;
+  eyes.gy += (ty - eyes.gy) * a;
 }
 
-initializeMediaPipe().catch(console.error);
+function update(dt, t) {
+  // sommeil automatique après 60 s sans activité
+  const keepAwake = live.wantActive || eyes.crying || (FACE_KEEPS_AWAKE && tracking.face && t - tracking.t < 1500);
+  if (keepAwake) lastActivity = Math.max(lastActivity, t - 1000);
+  if (eyes.mode === 'awake' && t - lastActivity > SLEEP_AFTER_MS) goSleep();
+  if (eyes.mode === 'falling' && t - eyes.modeSince > 2600) { eyes.mode = 'asleep'; eyes.modeSince = t; }
 
-/* CAMÉRA */
-async function startCamera(){
- try{
-  if(!navigator.mediaDevices?.getUserMedia){
-   alert("La caméra nécessite une page HTTPS.");
-   return;
+  // fin des larmes
+  if (eyes.crying && t > eyes.cryUntil) { eyes.crying = false; eyes.ovr = { name: 'sad', until: t + 1500 }; }
+
+  // file d'émotions (animation de réveil, etc.)
+  if (eyes.ovr && t >= eyes.ovr.until) {
+    if (eyes.queue.length) { const n = eyes.queue.shift(); eyes.ovr = { name: n.name, until: t + n.ms }; }
+    else eyes.ovr = null;
   }
 
-  cameraStream=await navigator.mediaDevices.getUserMedia({
-   audio:false,
-   video:{
-    facingMode:{ideal:facingMode},
-    width:{ideal:1280},
-    height:{ideal:720}
-   }
+  // lissage des paramètres vers l'expression cible
+  const target = EXPR[currentEmotion(t)] || EXPR.neutral;
+  const rate = (eyes.mode === 'falling' || eyes.mode === 'asleep') ? 1.1 : 9;
+  const a = 1 - Math.exp(-rate * dt);
+  for (const k in target) eyes.p[k] += (target[k] - eyes.p[k]) * a;
+
+  // clignements naturels à intervalles aléatoires
+  if (eyes.mode === 'awake' && blink.phase === 0 && t > blink.next) {
+    triggerBlink(false);
+    blink.dbl = Math.random() < 0.22;
+    blink.next = t + rand(2200, 6200);
+  }
+  if (blink.phase === 1) {
+    blink.t += dt; blink.amt = Math.min(1, blink.t / blink.close);
+    if (blink.t >= blink.close) { blink.phase = 2; blink.t = 0; }
+  } else if (blink.phase === 2) {
+    blink.t += dt; blink.amt = 1 - Math.min(1, blink.t / blink.open);
+    if (blink.t >= blink.open) {
+      blink.phase = 0; blink.amt = 0;
+      if (blink.dbl) { blink.dbl = false; triggerBlink(true); }
+    }
+  }
+
+  // niveau de la voix de NOVA
+  let lvl = 0;
+  if (live.analyser && conv.state === 'speaking') {
+    try {
+      live.analyser.getByteTimeDomainData(live.analyserBuf);
+      let s = 0;
+      for (let i = 0; i < live.analyserBuf.length; i++) { const v = (live.analyserBuf[i] - 128) / 128; s += v * v; }
+      lvl = clamp(Math.sqrt(s / live.analyserBuf.length) * 3.2, 0, 1);
+    } catch (_) { lvl = 0; }
+  }
+  audio.level += (lvl - audio.level) * (1 - Math.exp(-dt * 18));
+
+  // « pensée » : l'utilisateur a fini de parler, NOVA n'a pas encore répondu
+  if (live.wantActive) {
+    if (conv.state === 'listening' && live.heard && t - live.voiceAt > 800) { conv.state = 'thinking'; live.thinkSince = t; }
+    else if (conv.state === 'thinking' && t - live.thinkSince > 12000) { conv.state = 'listening'; live.heard = false; }
+  }
+
+  updateGaze(dt, t);
+  updateTears(dt);
+}
+
+function updateTears(dt) {
+  if (eyes.crying) {
+    eyes.tearAcc += dt * 16;
+    while (eyes.tearAcc >= 1) {
+      eyes.tearAcc -= 1;
+      for (const cx of [layout.cxL, layout.cxR]) {
+        eyes.tears.push({
+          x: cx + rand(-0.55, 0.55) * layout.rx, y: layout.cy + layout.ry * 0.72,
+          vx: rand(-6, 6), vy: rand(10, 60), r: rand(1.6, 3.4) * (layout.rx / 60 + 0.5)
+        });
+      }
+    }
+  }
+  const g = layout.ry * 3.2;
+  for (const p of eyes.tears) { p.vy += g * dt; p.y += p.vy * dt; p.x += p.vx * dt; }
+  eyes.tears = eyes.tears.filter((p) => p.y < H + 30);
+  if (eyes.tears.length > 400) eyes.tears.length = 400;
+}
+
+/* ---- Rendu ---- */
+function drawEyeInto(cx, cy, side, P, openEff, t) {
+  const inner = side < 0 ? 1 : -1; // côté interne (vers le nez)
+  const rxE = layout.rx * P.sx, ryFull = layout.ry * P.sy, ryE = ryFull * openEff;
+  const pr = Math.max(1, layout.rx * 0.30 * P.pup * (1 + audio.level * 0.28));
+  const px = eyes.gx * layout.rx * 0.42 * P.sx;
+  const py = (eyes.gy * 0.36 + P.py * 0.5) * ryFull;
+  const gScale = clamp(0.35 + 0.65 * P.glow * (1 + audio.level * 0.35), 0.3, 1.35);
+  const step = layout.step;
+
+  for (let i = 0; i < grid.n; i++) {
+    const lx = grid.x[i], ly = grid.y[i];
+    const f = Math.pow(Math.abs(lx) / rxE, EXP) + Math.pow(Math.abs(ly) / ryE, EXP);
+    if (f > 1) continue;
+    const u = (inner * lx) / rxE;
+    const v = ly / ryE;
+    if (v < -1 + 2 * P.droop + 0.55 * P.slant * (u + 0.5)) continue;     // paupière haute
+    if (P.arch > 0.01 && v > 1 - 1.4 * P.arch * (1 - 0.6 * u * u)) continue; // arc du bas
+    const e = 1 - f;
+    const dx = lx - px, dy = ly - py;
+    const d2 = (dx * dx + dy * dy) / (pr * pr);
+    let I = 0.20 + 0.16 * e + Math.exp(-d2 * 1.7) * 0.75;
+    if (d2 < 0.30) I += 0.25;
+    I = I * gScale + 0.025 * Math.sin(t * 1.7 + i * 0.9);
+    const b = clamp(Math.floor(I * (Q - 1)), 0, Q - 1);
+    const r = step * (0.30 + 0.14 * clamp(I, 0, 1)) * (0.72 + 0.28 * Math.min(1, e * 3));
+    const arr = bucketPts[b];
+    arr.push(cx + lx, cy + ly, r);
+  }
+
+  // halo diffus derrière l'œil
+  const gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rxE, ryFull * Math.max(openEff, 0.25)) * 1.5);
+  gl.addColorStop(0, `rgba(30,110,255,${(0.16 * gScale).toFixed(3)})`);
+  gl.addColorStop(1, 'rgba(30,110,255,0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(cx - rxE * 1.6, cy - ryFull * 1.6, rxE * 3.2, ryFull * 3.2);
+
+  return { px: cx + px, py: cy + py, pr, show: openEff > 0.15 && P.pup > 0.05, gScale };
+}
+
+function render(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  const P = eyes.p;
+  const asleepish = eyes.mode !== 'awake';
+  const breath = eyes.mode === 'asleep' ? Math.sin(t * 1.6) * 0.006 : 0;
+  const openEff = clamp(P.open * (1 - ease(blink.amt)) + breath, 0.03, 1.4);
+
+  // parallaxe : tout l'œil se décale légèrement avec le regard (profondeur)
+  let ox = eyes.gx * layout.rx * 0.10;
+  let oy = eyes.gy * layout.ry * 0.08;
+  if (eyes.crying) { ox += rand(-0.8, 0.8); oy += rand(-0.5, 0.5); }
+  if (!asleepish && eyes.ovr && eyes.ovr.name === 'amused') oy += Math.sin(t * 22) * layout.ry * 0.018;
+  oy += audio.level * layout.ry * 0.03;
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (let b = 0; b < Q; b++) bucketPts[b].length = 0;
+  const eL = drawEyeInto(layout.cxL + ox, layout.cy + oy, -1, P, openEff, t);
+  const eR = drawEyeInto(layout.cxR + ox, layout.cy + oy, +1, P, openEff, t);
+
+  ctx.globalCompositeOperation = 'source-over';
+  for (let b = 0; b < Q; b++) {
+    const arr = bucketPts[b];
+    if (!arr.length) continue;
+    ctx.fillStyle = bucketStyle[b];
+    ctx.beginPath();
+    for (let j = 0; j < arr.length; j += 3) { ctx.moveTo(arr[j] + arr[j + 2], arr[j + 1]); ctx.arc(arr[j], arr[j + 1], arr[j + 2], 0, TAU); }
+    ctx.fill();
+  }
+
+  // éclat lumineux des pupilles
+  ctx.globalCompositeOperation = 'lighter';
+  for (const e of [eL, eR]) {
+    if (!e.show) continue;
+    const g = ctx.createRadialGradient(e.px, e.py, 0, e.px, e.py, e.pr * 2.6);
+    g.addColorStop(0, `rgba(140,205,255,${(0.34 * e.gScale).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(60,140,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(e.px - e.pr * 2.6, e.py - e.pr * 2.6, e.pr * 5.2, e.pr * 5.2);
+  }
+
+  // larmes bleues
+  if (eyes.tears.length) {
+    for (const p of eyes.tears) {
+      const streak = clamp(p.vy * 0.07, 2, 60);
+      ctx.strokeStyle = 'rgba(80,160,255,0.28)';
+      ctx.lineWidth = p.r * 0.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - streak); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(130,200,255,0.9)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * 0.75, p.r * 1.5, 0, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---- Boucle d'animation unique ---- */
+let rafId = 0, lastT = 0, lastErrLog = 0;
+function frame(tMs) {
+  rafId = requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (tMs - lastT) / 1000 || 0.016);
+  lastT = tMs;
+  try { update(dt, tMs); render(tMs / 1000); }
+  catch (e) { if (tMs - lastErrLog > 2000) { lastErrLog = tMs; log.error('Erreur d\'animation :', errText(e)); } }
+}
+function startLoop() { if (rafId) return; lastT = now(); rafId = requestAnimationFrame(frame); }
+function stopLoop() { if (!rafId) return; cancelAnimationFrame(rafId); rafId = 0; }
+
+/* ========================= MEDIAPIPE + CAMÉRA ============================ */
+const cam = {
+  video: $('cam'), stream: null, on: false, starting: false,
+  preferred: 'user', front: true,
+  landmarker: null, loadingLm: null, delegate: 'GPU', mod: null, wasm: '',
+  cbHandle: 0, usingRvfc: false, lastVideoTime: -1, lastProc: 0, errCount: 0,
+  disposeTimer: 0, blinkWas: false, lastFaceActivity: 0
+};
+
+async function loadMediaPipeModule() {
+  if (cam.mod) return;
+  let lastErr;
+  for (const v of MP_VERSIONS) {
+    const base = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${v}`;
+    try { cam.mod = await import(`${base}/vision_bundle.mjs`); cam.wasm = `${base}/wasm`; return; }
+    catch (e) { lastErr = e; log.warn(`MediaPipe ${v} indisponible :`, errText(e)); }
+  }
+  throw new Error('Impossible de charger MediaPipe depuis le CDN. ' + errText(lastErr));
+}
+async function createLandmarker(delegate) {
+  const fileset = await cam.mod.FilesetResolver.forVisionTasks(cam.wasm);
+  return cam.mod.FaceLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: MP_MODEL_URL, delegate },
+    runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true,
+    minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5
   });
-
-  video.srcObject=cameraStream;
-  await video.play();
-
-  cameraEnabled=true;
-  cameraButton.classList.add("active");
-  cameraButton.classList.remove("off");
-
-  wakeUp();
-  if(!animationFrame)trackFace();
-
- }catch(error){
-  console.error(error);
-  cameraEnabled=false;
-  cameraButton.classList.remove("active");
-  cameraButton.classList.add("off");
-  alert("Impossible d'ouvrir la caméra. Vérifie les autorisations.");
- }
+}
+async function ensureLandmarker() {
+  clearTimeout(cam.disposeTimer);
+  if (cam.landmarker) return cam.landmarker;
+  if (cam.loadingLm) return cam.loadingLm;
+  cam.loadingLm = (async () => {
+    await loadMediaPipeModule();
+    try { cam.landmarker = await createLandmarker('GPU'); cam.delegate = 'GPU'; }
+    catch (e) {
+      log.warn('Accélération GPU indisponible, bascule sur le CPU :', errText(e));
+      cam.landmarker = await createLandmarker('CPU'); cam.delegate = 'CPU';
+    }
+    log.info('MediaPipe Face Landmarker prêt (' + cam.delegate + ')');
+    return cam.landmarker;
+  })();
+  try { return await cam.loadingLm; } finally { cam.loadingLm = null; }
+}
+function disposeLandmarkerLater() {
+  clearTimeout(cam.disposeTimer);
+  cam.disposeTimer = setTimeout(() => {
+    if (cam.on || !cam.landmarker) return;
+    try { cam.landmarker.close(); } catch (_) { /* ignore */ }
+    cam.landmarker = null; log.info('MediaPipe libéré');
+  }, 20000);
 }
 
-function stopCamera(){
- if(cameraStream){
-  cameraStream.getTracks().forEach(track=>track.stop());
- }
- cameraStream=null;
- video.srcObject=null;
- cameraEnabled=false;
- cameraButton.classList.remove("active");
- cameraButton.classList.add("off");
-
- leftPupil.style.left="50%";
- rightPupil.style.left="50%";
- leftPupil.style.top="50%";
- rightPupil.style.top="50%";
-}
-
-cameraButton.addEventListener("click",async event=>{
- event.stopPropagation();
- wakeUp();
- if(cameraEnabled)stopCamera();
- else await startCamera();
-});
-
-flipButton.addEventListener("click",async event=>{
- event.stopPropagation();
- wakeUp();
- facingMode=facingMode==="user"?"environment":"user";
- if(cameraEnabled){
-  stopCamera();
-  await startCamera();
- }
-});
-
-/* IMAGE CAMÉRA POUR GEMINI */
-function captureCameraFrame(){
- if(!cameraEnabled||video.readyState<2)return null;
- const canvas=document.createElement("canvas");
- canvas.width=640;
- canvas.height=480;
- canvas.getContext("2d").drawImage(video,0,0,640,480);
- return canvas.toDataURL("image/jpeg",.75).split(",")[1];
-}
-
-/* GEMINI */
-async function askGemini(message){
- if(!API.GEMINI_API_KEY||API.GEMINI_API_KEY.includes("COLLE_TA_CLE")){
-  throw new Error("Clé Gemini manquante.");
- }
-
- const parts=[{
-  text:"Tu es NOVA, un compagnon IA naturel. Réponds en français, oralement, clairement et avec personnalité. Sois honnête si tu ne sais pas. Message : "+message
- }];
-
- const image=captureCameraFrame();
- if(image){
-  parts.push({
-   inlineData:{mimeType:"image/jpeg",data:image}
-  });
- }
-
- const contents=[
-  ...conversation.slice(-8),
-  {role:"user",parts}
- ];
-
- const response=await fetch(
-  `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${API.GEMINI_API_KEY}`,
-  {
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    contents,
-    generationConfig:{temperature:.8,maxOutputTokens:500}
-   })
+function camErrorMessage(e) {
+  switch (e && e.name) {
+    case 'NotAllowedError': case 'SecurityError': return 'Accès à la caméra refusé : autorisez la caméra dans le navigateur.';
+    case 'NotFoundError': case 'DevicesNotFoundError': return 'Aucune caméra détectée sur cet appareil.';
+    case 'NotReadableError': case 'TrackStartError': return 'La caméra est utilisée par une autre application.';
+    case 'OverconstrainedError': return 'Cette caméra ne répond pas aux contraintes demandées.';
+    default: return 'Erreur caméra : ' + errText(e);
   }
- );
-
- const data=await response.json();
- if(!response.ok)throw new Error(data.error?.message||"Erreur Gemini.");
-
- const answer=data.candidates?.[0]?.content?.parts
-  ?.map(p=>p.text||"").join("").trim();
-
- if(!answer)throw new Error("Réponse vide de Gemini.");
-
- conversation.push(
-  {role:"user",parts:[{text:message}]},
-  {role:"model",parts:[{text:answer}]}
- );
-
- return answer;
+}
+function micErrorMessage(e) {
+  switch (e && e.name) {
+    case 'NotAllowedError': case 'SecurityError': return 'Accès au microphone refusé : autorisez le micro dans le navigateur.';
+    case 'NotFoundError': case 'DevicesNotFoundError': return 'Aucun microphone détecté sur cet appareil.';
+    case 'NotReadableError': case 'TrackStartError': return 'Le microphone est utilisé par une autre application.';
+    default: return 'Erreur microphone : ' + errText(e);
+  }
 }
 
-/* VOIX */
+function stopStreamOnly() {
+  cancelVideoCallback();
+  if (cam.stream) { cam.stream.getTracks().forEach((tr) => { try { tr.stop(); } catch (_) { /* ignore */ } }); cam.stream = null; }
+  try { cam.video.pause(); } catch (_) { /* ignore */ }
+  cam.video.srcObject = null;
+}
+async function openStream(facing) {
+  stopStreamOnly();
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
+  });
+  cam.stream = stream;
+  const settings = (stream.getVideoTracks()[0] && stream.getVideoTracks()[0].getSettings()) || {};
+  cam.front = settings.facingMode ? settings.facingMode === 'user' : true; // webcam de bureau = face avant
+  stream.getVideoTracks().forEach((tr) => tr.addEventListener('ended', () => { if (cam.on) { log.warn('Flux caméra interrompu.'); stopCamera(); flashError(btnCam); } }));
+  cam.video.srcObject = stream;
+  await cam.video.play();
+  cam.lastVideoTime = -1;
+}
 
-async function speak(text) {
-  const key = API.CARTESIA_API_KEY;
-  const voiceId = API.CARTESIA_VOICE_ID;
+async function startCamera() {
+  if (cam.on || cam.starting) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    log.error('Caméra indisponible : ouvrez la page en HTTPS (ou localhost) dans un navigateur récent.');
+    flashError(btnCam); return;
+  }
+  cam.starting = true;
+  try {
+    await openStream(cam.preferred);
+  } catch (e) {
+    log.error(camErrorMessage(e)); stopStreamOnly(); flashError(btnCam); cam.starting = false; return;
+  }
+  try {
+    await ensureLandmarker();
+  } catch (e) {
+    log.error('Erreur MediaPipe :', errText(e)); stopStreamOnly(); flashError(btnCam); cam.starting = false; return;
+  }
+  cam.on = true; cam.starting = false; cam.errCount = 0;
+  setPressed(btnCam, true);
+  scheduleVideoCallback();
+}
+function stopCamera() {
+  cam.on = false; cam.starting = false;
+  stopStreamOnly();
+  tracking.face = false; tracking.blinking = false;
+  setPressed(btnCam, false);
+  disposeLandmarkerLater();
+}
+async function flipCamera() {
+  const next = cam.preferred === 'user' ? 'environment' : 'user';
+  if (!cam.on) { cam.preferred = next; setPressed(btnFlip, next === 'environment'); return; }
+  if (cam.starting) return;
+  cam.starting = true;
+  const prev = cam.preferred;
+  try {
+    cam.preferred = next;
+    await openStream(next);
+    setPressed(btnFlip, next === 'environment');
+    scheduleVideoCallback();
+  } catch (e) {
+    log.error('Impossible de changer de caméra :', camErrorMessage(e));
+    cam.preferred = prev; flashError(btnFlip);
+    try { await openStream(prev); scheduleVideoCallback(); } catch (e2) { log.error(camErrorMessage(e2)); stopCamera(); }
+  } finally { cam.starting = false; }
+}
 
-  if (!key || !voiceId ||
-      key.includes("COLLE_TA_CLE") ||
-      voiceId.includes("COLLE_TON")) {
-    console.error("Clé Cartesia ou Voice ID manquant.");
+function scheduleVideoCallback() {
+  cancelVideoCallback();
+  if (!cam.on || !cam.stream) return;
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    cam.usingRvfc = true;
+    cam.cbHandle = cam.video.requestVideoFrameCallback(onVideoFrame);
+  } else {
+    cam.usingRvfc = false;
+    cam.cbHandle = requestAnimationFrame(onVideoFrame);
+  }
+}
+function cancelVideoCallback() {
+  if (!cam.cbHandle) return;
+  try { if (cam.usingRvfc) cam.video.cancelVideoFrameCallback(cam.cbHandle); else cancelAnimationFrame(cam.cbHandle); } catch (_) { /* ignore */ }
+  cam.cbHandle = 0;
+}
+function onVideoFrame() {
+  cam.cbHandle = 0;
+  if (!cam.on) return;
+  const t = now();
+  if (t - cam.lastProc >= 30 && !document.hidden) { cam.lastProc = t; processFrame(t); }
+  scheduleVideoCallback();
+}
+
+async function fallbackToCpu() {
+  log.warn('Erreurs répétées en GPU : bascule sur le CPU.');
+  try { cam.landmarker && cam.landmarker.close(); } catch (_) { /* ignore */ }
+  cam.landmarker = null;
+  try { cam.landmarker = await createLandmarker('CPU'); cam.delegate = 'CPU'; cam.errCount = 0; }
+  catch (e) { log.error('MediaPipe CPU indisponible :', errText(e)); stopCamera(); flashError(btnCam); }
+}
+
+function processFrame(t) {
+  const v = cam.video;
+  if (v.readyState < 2 || !cam.landmarker || cam.switching) return;
+  if (v.currentTime === cam.lastVideoTime) return;
+  cam.lastVideoTime = v.currentTime;
+  let res;
+  try { res = cam.landmarker.detectForVideo(v, t); }
+  catch (e) {
+    cam.errCount++;
+    if (cam.errCount === 1 || cam.errCount % 30 === 0) log.warn('Erreur de détection MediaPipe :', errText(e));
+    if (cam.errCount >= 5 && cam.delegate === 'GPU' && !cam.switching) { cam.switching = true; fallbackToCpu().finally(() => { cam.switching = false; }); }
     return;
   }
+  cam.errCount = 0;
+  const L = res && res.faceLandmarks && res.faceLandmarks[0];
+  if (!L || L.length < 468) { if (t - tracking.t > 1200) tracking.face = false; return; }
 
-  try {
-    const response = await fetch("https://api.cartesia.ai/tts/bytes", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + key,
-        "Cartesia-Version": "2025-04-16",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model_id: "sonic-3",
-        transcript: text,
-        voice: {
-          mode: "id",
-          id: voiceId
-        },
-        output_format: {
-          container: "wav",
-          encoding: "pcm_s16le",
-          sample_rate: 44100
-        },
-        language: "fr"
-      })
-    });
+  // Mouvement de la tête (géométrie du visage)
+  const nose = L[1], eA = L[234], eB = L[454], top = L[10], chin = L[152];
+  const faceW = Math.abs(eB.x - eA.x) || 1e-3, faceH = Math.abs(chin.y - top.y) || 1e-3;
+  const headLeft = clamp(((nose.x - (eA.x + eB.x) / 2) / faceW) * 3.2, -1, 1);   // + : visage tourné vers SA gauche
+  const headDown = clamp((((nose.y - top.y) / faceH) - 0.6) * 4.5, -1, 1);         // + : tête penchée vers le bas
+  const posLeft = clamp(((eA.x + eB.x) / 2 - 0.5) * 2, -1, 1);                      // + : visage à gauche de la personne dans l'image
 
-    if (!response.ok) {
-      throw new Error(await response.text());
+  // Regard : position des iris par rapport aux coins/paupières des yeux
+  let irisLeft = 0, irisDown = 0, n = 0;
+  if (L.length >= 478) {
+    const eyesCfg = [[33, 133, 159, 145, 468], [362, 263, 386, 374, 473]];
+    for (const [c1, c2, up, lo, ir] of eyesCfg) {
+      const a = L[c1], b = L[c2], i = L[ir], u = L[up], l = L[lo];
+      const w = Math.abs(a.x - b.x) || 1e-4;
+      irisLeft += (i.x - Math.min(a.x, b.x)) / w - 0.5;
+      const open = Math.abs(l.y - u.y) / w;
+      if (open > 0.18) irisDown += (i.y - (u.y + l.y) / 2) / w;
+      n++;
     }
+    irisLeft = clamp((irisLeft / n) * 5.5, -1, 1);
+    irisDown = clamp((irisDown / n) * 7, -1, 1);
+  }
 
-    const audioBlob = await response.blob();
-    const audioUrl = URL.createObjectURL(audioBlob);
-    const audio = new Audio(audioUrl);
+  // Clignements de l'utilisateur
+  const bsList = res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories;
+  if (bsList) {
+    let bl = 0, bc = 0;
+    for (const c of bsList) { if (c.categoryName === 'eyeBlinkLeft' || c.categoryName === 'eyeBlinkRight') { bl += c.score; bc++; } }
+    const blinking = bc > 0 && bl / bc > 0.55;
+    if (blinking && !cam.blinkWas) {
+      if (MIRROR_USER_BLINK && eyes.mode === 'awake' && t - blink.lastAt > 2500) triggerBlink(true);
+    }
+    cam.blinkWas = blinking; tracking.blinking = blinking;
+  }
 
-    await new Promise((resolve, reject) => {
-      audio.onended = resolve;
-      audio.onerror = reject;
-      audio.play().catch(reject);
-    });
+  // Composition : yeux + tête + position → direction du regard sur l'écran
+  const leftward = clamp(irisLeft * 0.6 + headLeft * 0.6 + posLeft * 0.35, -1, 1);
+  const down = clamp(irisDown * 0.6 + headDown * 0.6, -1, 1);
+  const sign = cam.front ? -1 : 1; // caméra avant : sa gauche = gauche de l'écran ; arrière : inversé
+  let tx = sign * leftward, ty = down;
+  // lissage + zone morte pour éviter les mouvements brusques
+  const dx = tx - tracking.x, dy = ty - tracking.y;
+  if (!tracking.face) { tracking.x = tx; tracking.y = ty; }
+  else {
+    if (Math.abs(dx) > 0.025) tracking.x += dx * 0.35;
+    if (Math.abs(dy) > 0.025) tracking.y += dy * 0.35;
+  }
+  tracking.face = true; tracking.t = t;
+  if (t - cam.lastFaceActivity > 1000) { cam.lastFaceActivity = t; if (FACE_KEEPS_AWAKE) activity(); }
+}
 
-    URL.revokeObjectURL(audioUrl);
+/* ========================= GEMINI LIVE ==================================== */
+const live = {
+  ws: null, gen: 0, state: 'idle', wantActive: false, busy: false,
+  setupLevel: 0, modelIdx: 0, retries: 0, retryTimer: 0, stableTimer: 0, resumeHandle: null, greeted: false,
+  micStream: null, inCtx: null, outCtx: null, micSource: null, worklet: null, proc: null, mute: null, resampler: null, pcmBuf: [],
+  outGain: null, analyser: null, analyserBuf: null, nextPlay: 0, sources: new Set(), speaking: false, speechEndTimer: 0, turnDone: true,
+  wakeLock: null, heard: false, voiceAt: 0, thinkSince: 0, expectReconnect: false
+};
 
-  } catch (error) {
-    console.error("Erreur Cartesia :", error);
+function buildSetup(level) {
+  const model = GEMINI_MODELS[live.modelIdx];
+  const setup = {
+    model: `models/${model}`,
+    generationConfig: { responseModalities: ['AUDIO'] },
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }
+  };
+  if (level <= 1) {
+    setup.generationConfig.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } };
+    setup.tools = [{ functionDeclarations: [EMOTION_FN] }];
+  }
+  if (level <= 0) {
+    setup.realtimeInputConfig = {
+      automaticActivityDetection: {
+        startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+        endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+        prefixPaddingMs: 150,
+        silenceDurationMs: 650
+      }
+    };
+    setup.inputAudioTranscription = {};
+    setup.outputAudioTranscription = {};
+    setup.sessionResumption = live.resumeHandle ? { handle: live.resumeHandle } : {};
+    setup.contextWindowCompression = { slidingWindow: {} };
+  }
+  return { setup };
+}
+function wsSend(obj) {
+  const ws = live.ws;
+  if (!ws || ws.readyState !== 1) return false;
+  try { ws.send(JSON.stringify(obj)); return true; } catch (e) { log.warn('Envoi WebSocket impossible :', errText(e)); return false; }
+}
+
+function connectWS() {
+  if (live.ws || !live.wantActive) return;           // jamais deux WebSocket en même temps
+  const gen = ++live.gen;
+  live.state = 'connecting';
+  if (conv.state !== 'speaking') conv.state = 'connecting';
+  let ws;
+  try { ws = new WebSocket(`${WS_URL}?key=${encodeURIComponent(GEMINI_API_KEY)}`); }
+  catch (e) { fatal('Connexion Gemini impossible : ' + errText(e)); return; }
+  ws.binaryType = 'arraybuffer';
+  live.ws = ws;
+  ws.onopen = () => { if (gen !== live.gen) return; wsSend(buildSetup(live.setupLevel)); };
+  ws.onmessage = (ev) => {
+    if (gen !== live.gen) return;
+    let msg;
+    try { msg = JSON.parse(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data)); }
+    catch (e) { log.warn('Message Gemini illisible :', errText(e)); return; }
+    try { handleServerMessage(msg); } catch (e) { log.error('Erreur de traitement du message Gemini :', errText(e)); }
+  };
+  ws.onerror = () => { if (gen === live.gen) log.warn('Erreur WebSocket (voir le motif à la fermeture).'); };
+  ws.onclose = (ev) => { if (gen === live.gen) onWsClose(ev); };
+}
+
+function onWsClose(ev) {
+  const wasReady = live.state === 'ready';
+  live.ws = null; live.state = 'idle';
+  clearTimeout(live.stableTimer);
+  stopPlayback();
+  const reason = String(ev.reason || '');
+  log.warn(`WebSocket Gemini fermé (code ${ev.code}${reason ? ', motif : ' + reason : ''})`);
+  if (!live.wantActive) return;
+  conv.state = 'connecting';
+
+  if (live.expectReconnect) { live.expectReconnect = false; scheduleReconnect(60); return; }
+
+  if (!wasReady) {
+    if (/api key|api_key|permission|denied|quota|billing|unauth|exhaust|expired|leaked/i.test(reason)) {
+      fatal('Clé API Gemini refusée ou quota dépassé : ' + reason); return;
+    }
+    if ([1007, 1008, 1003].includes(ev.code) || /invalid|unsupported|not found|not supported|unknown/i.test(reason)) {
+      if (/model/i.test(reason) && live.modelIdx < GEMINI_MODELS.length - 1) {
+        live.modelIdx++; log.warn('Modèle indisponible, essai de : ' + GEMINI_MODELS[live.modelIdx]); scheduleReconnect(50); return;
+      }
+      if (live.setupLevel < 2) {
+        live.setupLevel++; log.warn(`Configuration refusée, nouvel essai avec une configuration allégée (niveau ${live.setupLevel}).`);
+        scheduleReconnect(50); return;
+      }
+      fatal('Gemini refuse la configuration de session : ' + (reason || 'code ' + ev.code)); return;
+    }
+  }
+  if (live.retries >= 4) { fatal('Connexion à Gemini impossible après plusieurs tentatives.'); return; }
+  const delay = [300, 900, 2000, 4000][live.retries] || 4000;
+  live.retries++;
+  log.info(`Reconnexion dans ${delay} ms (tentative ${live.retries}/4)`);
+  scheduleReconnect(delay);
+}
+function scheduleReconnect(delay) {
+  clearTimeout(live.retryTimer);
+  live.retryTimer = setTimeout(() => { if (live.wantActive) connectWS(); }, delay);
+}
+function fatal(msg) { log.error(msg); stopConversation(); flashError(btnMic); }
+
+function handleServerMessage(msg) {
+  if (msg.setupComplete) {
+    live.state = 'ready';
+    conv.state = 'listening'; live.heard = false;
+    clearTimeout(live.stableTimer);
+    live.stableTimer = setTimeout(() => { live.retries = 0; }, 8000);
+    log.info(`Session Gemini prête (${GEMINI_MODELS[live.modelIdx]}, config niveau ${live.setupLevel})`);
+    if (GREET_ON_START && !live.greeted) {
+      live.greeted = true;
+      wsSend({ realtimeInput: { text: "[Le micro vient d'être activé. Salue chaleureusement la personne en une courte phrase.]" } });
+    }
+    return;
+  }
+  if (msg.error) { log.error('Erreur renvoyée par Gemini :', errText(msg.error)); return; }
+  if (msg.sessionResumptionUpdate) {
+    const u = msg.sessionResumptionUpdate;
+    if (u.newHandle && u.resumable !== false) live.resumeHandle = u.newHandle;
+  }
+  if (msg.goAway) {
+    log.warn('Gemini demande une reconnexion (goAway).');
+    live.expectReconnect = true;
+    try { live.ws && live.ws.close(1000, 'Reconnecting'); } catch (_) { /* ignore */ }
+    return;
+  }
+  if (msg.toolCall) handleToolCall(msg.toolCall);
+
+  const sc = msg.serverContent;
+  if (!sc) return;
+  activity();
+  if (sc.interrupted) { stopPlayback(); conv.state = 'listening'; live.heard = true; live.voiceAt = now(); }
+  if (sc.modelTurn && sc.modelTurn.parts) {
+    for (const part of sc.modelTurn.parts) {
+      if (part.inlineData && part.inlineData.data) playChunk(part.inlineData.data, part.inlineData.mimeType);
+    }
+  }
+  if (sc.inputTranscription && sc.inputTranscription.text) { live.heard = true; live.voiceAt = now(); }
+  if (sc.outputTranscription && sc.outputTranscription.text) inferEmotionFromText(sc.outputTranscription.text);
+  if (sc.generationComplete || sc.turnComplete) turnComplete();
+}
+
+function handleToolCall(tc) {
+  const responses = [];
+  for (const fc of (tc.functionCalls || [])) {
+    if (fc.name === 'set_emotion') {
+      const em = normEmotion(fc.args && fc.args.emotion);
+      if (em) { eyes.lastToolEmotionAt = now(); react(em, 9000); }
+      responses.push({ id: fc.id, name: fc.name, response: { result: 'ok' } });
+    } else {
+      responses.push({ id: fc.id, name: fc.name, response: { error: 'fonction inconnue' } });
+    }
+  }
+  if (responses.length) wsSend({ toolResponse: { functionResponses: responses } });
+}
+
+// Secours si le modèle ne déclenche pas set_emotion : indices dans ce que NOVA dit
+function inferEmotionFromText(text) {
+  if (now() - eyes.lastToolEmotionAt < 4000) return;
+  const s = String(text).toLowerCase();
+  let em = null;
+  if (/\b(ha ?ha|hihi|hehe|mdr|lol|ptdr)\b/.test(s)) em = 'amused';
+  else if (/(désolé|dommage|malheureusement|triste|mkta2ib|للأسف)/.test(s)) em = 'sad';
+  else if (/\b(wow|waouh|oh là|incroyable|sérieux)\b/.test(s)) em = 'surprised';
+  else if (/\b(bonjour|salut|coucou|salam|ahlan|marhba|hello|hey)\b/.test(s)) em = 'happy';
+  else if (/\?\s*$/.test(s.trim())) em = 'curious';
+  if (em) react(em, 3500);
+}
+
+/* ---- Lecture audio (24 kHz PCM 16 bits) ---- */
+function playChunk(b64, mime) {
+  const ctxO = live.outCtx;
+  if (!ctxO || ctxO.state === 'closed') return;
+  const u8 = bytesFromB64(b64);
+  const n = u8.length >> 1;
+  if (!n) return;
+  const i16 = new Int16Array(u8.buffer, 0, n);
+  const m = /rate=(\d+)/.exec(mime || '');
+  const rate = m ? parseInt(m[1], 10) : 24000;
+  const buf = ctxO.createBuffer(1, n, rate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = i16[i] / 32768;
+  const src = ctxO.createBufferSource();
+  src.buffer = buf; src.connect(live.outGain);
+  const t0 = ctxO.currentTime;
+  let startAt;
+  if (!live.speaking || live.nextPlay < t0) startAt = t0 + 0.08; else startAt = live.nextPlay;
+  src.start(startAt);
+  live.nextPlay = startAt + buf.duration;
+  live.sources.add(src);
+  src.onended = () => { live.sources.delete(src); if (!live.sources.size) scheduleSpeechEnd(); };
+  if (!live.speaking) { live.speaking = true; live.turnDone = false; conv.state = 'speaking'; live.heard = false; }
+  activity();
+}
+function scheduleSpeechEnd() {
+  clearTimeout(live.speechEndTimer);
+  live.speechEndTimer = setTimeout(() => { if (!live.sources.size) endSpeaking(); }, 320);
+}
+function endSpeaking() {
+  live.speaking = false;
+  if (live.wantActive) conv.state = live.state === 'ready' ? 'listening' : 'connecting';
+  if (eyes.ovr) eyes.ovr.until = Math.min(eyes.ovr.until, now() + 1600);
+}
+function turnComplete() {
+  live.turnDone = true;
+  if (eyes.ovr) eyes.ovr.until = Math.min(eyes.ovr.until, now() + 1800);
+  if (!live.sources.size && live.speaking) endSpeaking();
+}
+function stopPlayback() {
+  clearTimeout(live.speechEndTimer);
+  for (const s of live.sources) { s.onended = null; try { s.stop(); } catch (_) { /* ignore */ } try { s.disconnect(); } catch (_) { /* ignore */ } }
+  live.sources.clear();
+  live.nextPlay = 0; live.speaking = false;
+  if (live.wantActive && conv.state === 'speaking') conv.state = 'listening';
+}
+
+/* ---- Capture du micro (16 kHz PCM 16 bits) ---- */
+const WORKLET_SRC = `
+class NovaCapture extends AudioWorkletProcessor {
+  constructor(){ super(); this.buf = new Float32Array(512); this.n = 0; }
+  process(inputs){
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) {
+      for (let i = 0; i < ch.length; i++) {
+        this.buf[this.n++] = ch[i];
+        if (this.n === this.buf.length) { this.port.postMessage(this.buf.slice(0)); this.n = 0; }
+      }
+    }
+    return true;
   }
 }
+registerProcessor('nova-capture', NovaCapture);`;
 
-
-/* CONVERSATION */
-async function processMessage(message){
- if(!message.trim()||isThinking)return;
- wakeUp();
- isThinking=true;
- isSpeaking=false;
- setExpression("thinking");
-
- stopListening();
-
- try{
-  const answer=await askGemini(message);
-  isThinking=false;
-  isSpeaking=true;
-  await speak(answer);
- }catch(error){
-  console.error(error);
-  isThinking=false;
-  isSpeaking=true;
-  await speak("Désolé, j'ai rencontré un problème. Vérifie ma connexion et ma clé API.");
- }
-
- isSpeaking=false;
- setExpression("normal");
-
- if(micEnabled){
-  setTimeout(startListening,400);
- }
+function makeResampler(inRate) {
+  const ratio = inRate / 16000;
+  let acc = 0, sum = 0, cnt = 0;
+  return (f32) => {
+    const out = [];
+    for (let i = 0; i < f32.length; i++) {
+      sum += f32[i]; cnt++; acc += 1;
+      if (acc >= ratio) { out.push(sum / cnt); sum = 0; cnt = 0; acc -= ratio; }
+    }
+    return out;
+  };
 }
+function onMicChunk(f32) {
+  if (!live.wantActive) return;
+  // détection locale de voix (pour l'état « écoute / réflexion » des yeux), hors parole de NOVA
+  let s = 0;
+  for (let i = 0; i < f32.length; i++) s += f32[i] * f32[i];
+  const rms = Math.sqrt(s / f32.length);
+  if (conv.state !== 'speaking' && rms > 0.02) { live.heard = true; live.voiceAt = now(); if (conv.state === 'thinking') conv.state = 'listening'; activity(); }
 
-/* MICRO : ÉCOUTE */
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-
-function setupRecognition(){
- if(!SpeechRecognition){
-  alert("La reconnaissance vocale n'est pas prise en charge par ce navigateur. Essaie Chrome ou un navigateur compatible.");
-  return false;
- }
-
- recognition=new SpeechRecognition();
- recognition.lang="fr-FR";
-
- /*
-  false est volontaire : sur iPhone, l'écoute par phrases
-  avec redémarrage est souvent plus fiable que continuous=true.
- */
- recognition.continuous=false;
- recognition.interimResults=false;
- recognition.maxAlternatives=1;
-
- recognition.onstart=()=>{
-  recognitionRunning=true;
- };
-
- recognition.onresult=event=>{
-  const result=event.results[event.results.length-1];
-  if(result&&result.isFinal){
-   const message=result[0].transcript.trim();
-   if(message)processMessage(message);
+  if (live.state !== 'ready' || !live.ws || live.ws.readyState !== 1 || live.ws.bufferedAmount > 512 * 1024) return;
+  const samples = live.resampler(f32);
+  for (let i = 0; i < samples.length; i++) live.pcmBuf.push(samples[i]);
+  while (live.pcmBuf.length >= 640) {                         // paquets de 40 ms
+    const frame = live.pcmBuf.splice(0, 640);
+    const i16 = new Int16Array(640);
+    for (let i = 0; i < 640; i++) { const v = clamp(frame[i], -1, 1); i16[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+    wsSend({ realtimeInput: { audio: { data: b64FromBytes(new Uint8Array(i16.buffer)), mimeType: 'audio/pcm;rate=16000' } } });
   }
- };
-
- recognition.onerror=event=>{
-  console.warn("Micro:",event.error);
-
-  if(event.error==="not-allowed"||event.error==="service-not-allowed"){
-   micEnabled=false;
-   updateMicButton();
+}
+async function setupMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+  });
+  live.micStream = stream;
+  const c = live.inCtx;
+  live.resampler = makeResampler(c.sampleRate);
+  live.pcmBuf = [];
+  live.micSource = c.createMediaStreamSource(stream);
+  live.mute = c.createGain(); live.mute.gain.value = 0; live.mute.connect(c.destination);
+  let ok = false;
+  if (c.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+    try {
+      const url = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }));
+      try { await c.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+      live.worklet = new AudioWorkletNode(c, 'nova-capture');
+      live.worklet.port.onmessage = (e) => onMicChunk(e.data);
+      live.micSource.connect(live.worklet); live.worklet.connect(live.mute);
+      ok = true;
+    } catch (e) { log.warn('AudioWorklet indisponible, repli sur ScriptProcessor :', errText(e)); }
   }
- };
-
- recognition.onend=()=>{
-  recognitionRunning=false;
-  if(micEnabled&&!isThinking&&!isSpeaking){
-   setTimeout(startListening,300);
+  if (!ok) {
+    live.proc = c.createScriptProcessor(2048, 1, 1);
+    live.proc.onaudioprocess = (e) => onMicChunk(new Float32Array(e.inputBuffer.getChannelData(0)));
+    live.micSource.connect(live.proc); live.proc.connect(live.mute);
   }
- };
- return true;
+  stream.getAudioTracks().forEach((tr) => tr.addEventListener('ended', () => { if (live.wantActive) { log.warn('Le microphone a été déconnecté.'); stopConversation(); flashError(btnMic); } }));
 }
 
-function startListening(){
- if(!micEnabled||isThinking||isSpeaking||recognitionRunning)return;
- if(!recognition&&!setupRecognition())return;
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !live.wakeLock) {
+      live.wakeLock = await navigator.wakeLock.request('screen');
+      live.wakeLock.addEventListener('release', () => { live.wakeLock = null; });
+    }
+  } catch (e) { log.warn('Verrou d\'écran indisponible :', errText(e)); }
+}
+function releaseWakeLock() { try { live.wakeLock && live.wakeLock.release(); } catch (_) { /* ignore */ } live.wakeLock = null; }
 
- try{
-  recognition.start();
- }catch(error){
-  console.warn("Redémarrage micro:",error);
- }
+async function startConversation() {
+  if (live.busy || live.wantActive) return;
+  if (!KEY_OK) {
+    log.error('Clé API Gemini absente : renseignez GEMINI_API_KEY en haut du fichier index.html.');
+    flashError(btnMic); return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    log.error('Microphone indisponible : ouvrez la page en HTTPS (ou localhost) dans un navigateur récent.');
+    flashError(btnMic); return;
+  }
+  live.busy = true;
+  wakeUp('micro');
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('AudioContext non pris en charge par ce navigateur.');
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (_) { /* ignore */ }
+    // créés dans le geste utilisateur (obligatoire sur iPhone)
+    try { live.outCtx = new AC({ sampleRate: 24000 }); } catch (_) { live.outCtx = new AC(); }
+    live.inCtx = new AC();
+    live.outCtx.resume().catch(() => {}); live.inCtx.resume().catch(() => {});
+    live.outGain = live.outCtx.createGain();
+    live.analyser = live.outCtx.createAnalyser(); live.analyser.fftSize = 256;
+    live.analyserBuf = new Uint8Array(live.analyser.fftSize);
+    live.outGain.connect(live.analyser); live.analyser.connect(live.outCtx.destination);
+
+    await setupMic();
+
+    live.wantActive = true; live.setupLevel = 0; live.modelIdx = 0; live.retries = 0;
+    live.greeted = false; live.resumeHandle = null; live.heard = false; live.expectReconnect = false;
+    setPressed(btnMic, true);
+    conv.state = 'connecting';
+    react('happy', 1600);
+    acquireWakeLock();
+    connectWS();
+  } catch (e) {
+    log.error(micErrorMessage(e));
+    await stopConversation();
+    flashError(btnMic);
+  } finally { live.busy = false; }
 }
 
-function stopListening(){
- if(recognition&&recognitionRunning){
-  try{recognition.stop();}catch(error){}
- }
+async function stopConversation() {
+  live.wantActive = false; live.gen++;
+  clearTimeout(live.retryTimer); clearTimeout(live.stableTimer); clearTimeout(live.speechEndTimer);
+  const ws = live.ws; live.ws = null; live.state = 'idle';
+  if (ws) {
+    ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+    try { if (ws.readyState === 0 || ws.readyState === 1) ws.close(1000, 'stop'); } catch (_) { /* ignore */ }
+  }
+  stopPlayback();
+  try { if (live.worklet) { live.worklet.port.onmessage = null; live.worklet.disconnect(); } } catch (_) { /* ignore */ }
+  try { if (live.proc) { live.proc.onaudioprocess = null; live.proc.disconnect(); } } catch (_) { /* ignore */ }
+  try { live.micSource && live.micSource.disconnect(); } catch (_) { /* ignore */ }
+  try { live.mute && live.mute.disconnect(); } catch (_) { /* ignore */ }
+  if (live.micStream) { live.micStream.getTracks().forEach((tr) => { try { tr.stop(); } catch (_) { /* ignore */ } }); }
+  live.worklet = live.proc = live.micSource = live.mute = live.micStream = null;
+  live.resampler = null; live.pcmBuf = [];
+  live.analyser = null; live.analyserBuf = null; live.outGain = null;
+  const ctxs = [live.inCtx, live.outCtx];
+  live.inCtx = live.outCtx = null;
+  for (const c of ctxs) { if (c && c.state !== 'closed') { try { await c.close(); } catch (_) { /* ignore */ } } }
+  releaseWakeLock();
+  conv.state = 'off'; live.heard = false;
+  setPressed(btnMic, false);
+  audio.level = 0;
 }
 
-function updateMicButton(){
- micButton.classList.toggle("active",micEnabled);
- micButton.classList.toggle("off",!micEnabled);
-}
+/* ========================= BOUTONS ======================================== */
+btnMic.addEventListener('click', () => {
+  tryFullscreenOnce();
+  if (live.wantActive || live.busy) { stopConversation(); } else { startConversation(); }
+});
+btnCam.addEventListener('click', () => {
+  tryFullscreenOnce();
+  wakeUp('caméra');
+  if (cam.on) stopCamera(); else startCamera();
+});
+btnFlip.addEventListener('click', () => { wakeUp('caméra inversée'); flipCamera(); });
 
-micButton.addEventListener("click",event=>{
- event.stopPropagation();
- wakeUp();
+/* ========================= CYCLE DE VIE =================================== */
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
- if(!micEnabled){
-  micEnabled=true;
-  updateMicButton();
-  startListening();
- }else{
-  micEnabled=false;
-  updateMicButton();
-  stopListening();
- }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopLoop(); }
+  else {
+    startLoop(); activity();
+    try { live.outCtx && live.outCtx.state === 'suspended' && live.outCtx.resume(); } catch (_) { /* ignore */ }
+    try { live.inCtx && live.inCtx.state === 'suspended' && live.inCtx.resume(); } catch (_) { /* ignore */ }
+    if (live.wantActive) acquireWakeLock();
+  }
+});
+window.addEventListener('pagehide', () => {
+  stopLoop(); stopConversation(); stopCamera();
+  try { cam.landmarker && cam.landmarker.close(); } catch (_) { /* ignore */ }
+  cam.landmarker = null;
 });
 
-setExpression("normal");
+/* ========================= DÉMARRAGE ====================================== */
+resize();
+blink.next = now() + 1500;
+eyes.nextSaccade = now() + 1200;
+// animation d'ouverture : les yeux s'éveillent doucement au chargement
+eyes.p = Object.assign({}, EXPR.sleep);
+eyes.ovr = { name: 'surprised', until: now() + 350 };
+eyes.queue = [{ name: 'happy', ms: 800 }];
+startLoop();
+
+if (KEY_OK) log.warn('Votre clé API Gemini est écrite dans ce fichier : elle est visible dans le code source. Utilisez une clé restreinte ou des jetons éphémères en production.');
+else log.warn('Aucune clé API Gemini : les yeux et le suivi du regard fonctionnent, mais la voix nécessite GEMINI_API_KEY (en haut de index.html).');
+log.info('NOVA prête.');
+})();
 </script>
 </body>
 </html>
