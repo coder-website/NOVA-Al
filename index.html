@@ -75,17 +75,25 @@
    quota / restrictions de domaine) et jamais une clé qui donne accès à autre
    chose. Pour une vraie mise en production, Google recommande les jetons
    éphémères (ephemeral tokens) générés par un petit serveur.
+
+   ⚠️  CLÉ API LANGSEARCH (recherche web / Google)
+   Renseignez votre clé dans LANGSEARCH_API_KEY ci-dessous.
+   Clé gratuite sur https://langsearch.com (dashboard → API Keys).
+   Même remarque de sécurité : la clé est visible dans le code source.
    ========================================================================== */
 (() => {
 'use strict';
 
 /* ========================= CONFIGURATION ================================= */
-const GEMINI_API_KEY = 'AQ.Ab8RN6I2qDoUTOPs8hwtuDocyIdlpKQglirQo4HoF5eKsSvZxA';          // ← à remplacer
-const LANGSEARCH_API_KEY = 'sk-665684b96fec460ab3c62d4af0264280';
-
+const GEMINI_API_KEY = 'AQ.Ab8RN6LLsmFj2yRaTuzuJYFLlKmiVawiqYmm5LJ5Gl3jz50C6w';          // ← à remplacer
 const GEMINI_MODELS  = ['gemini-4-live', 'gemini-3.8-live']; // essayés dans l'ordre
 const GEMINI_VOICE   = 'Aoede';                         // voix prédéfinie Gemini
-const GREET_ON_START = true;                            // NOVA salue quand on active le micro
+const GREET_ON_START = true;                            // NOVA salue une fois au démarrage, puis attend que vous lui parliez
+
+/* ===== LANGSEARCH (recherche web / Google) ===== */
+const LANGSEARCH_API_KEY = 'sk-f14b22f5371644c688606a6ef3630c04';       // ← à remplacer
+const LANGSEARCH_URL     = 'https://api.langsearch.com/v1/web-search';
+const LANGSEARCH_COUNT   = 5;                            // nombre de résultats renvoyés à Gemini
 
 const SLEEP_AFTER_MS   = 60000;  // inactivité avant sommeil
 const CRY_TAPS         = 5;      // tapotements rapides pour déclencher les larmes
@@ -104,7 +112,9 @@ const SYSTEM_PROMPT = [
   "Personnalité : chaleureux, drôle, expressif, curieux. Tu plaisantes, tu réagis aux émotions de la personne, tu varies tes tournures. Jamais de phrases robotiques, jamais « en tant qu'IA ».",
   "Style oral : réponses courtes (une à trois phrases) comme dans une vraie conversation. Pas de listes, pas de markdown, pas d'émojis, pas de symboles à lire à voix haute.",
   "Tu gardes le contexte de la conversation. Si la personne t'interrompt, tu t'adaptes tout de suite.",
+  "Tour de parole : après ton salut initial ou après avoir répondu à une demande, arrête-toi et laisse le silence. Ne relance jamais la conversation tout seul : réponds uniquement quand la personne te parle ou te demande quelque chose.",
   "Tu ne reçois aucune image : la caméra sert seulement à ce que tes yeux suivent le regard de la personne. Ne prétends jamais la voir.",
+  "Si l'on te demande de chercher sur Internet, ou si la réponse dépend de faits récents, de l'actualité, de la météo, d'un prix, d'un lieu ou de données vérifiables que tu ne connais pas, appelle la fonction web_search AVANT de répondre. Ne mentionne jamais cette fonction.",
   "Expressions : appelle la fonction set_emotion au début de chaque réponse et dès que ton émotion change (heureux, amusé, triste, surpris, curieux, fatigué, en colère, concentré, neutre). Ne mentionne jamais cette fonction."
 ].join('\n');
 
@@ -123,20 +133,20 @@ const EMOTION_FN = {
     required: ['emotion']
   }
 };
-const SEARCH_WEB_FN = {
-  name: 'search_web',
-  description: "Recherche des informations actuelles sur Internet avec LangSearch. Utilise cette fonction pour les actualités, les informations récentes, les prix, les événements ou lorsqu'une recherche Web est nécessaire.",
+
+/* ===== LANGSEARCH : déclaration de la fonction web_search ===== */
+const SEARCH_FN = {
+  name: 'web_search',
+  description: "Cherche des informations récentes sur Internet (Google) : actualité, météo, prix, sport, événements, faits vérifiables, lieux, personnes, etc. Utilise-la dès que tu n'es pas certain d'un fait ou que la réponse dépend d'informations à jour.",
   parameters: {
     type: 'OBJECT',
     properties: {
-      query: {
-        type: 'STRING',
-        description: "La question ou les mots-clés à rechercher sur Internet."
-      }
+      query: { type: 'STRING', description: "La requête de recherche (quelques mots-clés, sans phrase complète)." }
     },
     required: ['query']
   }
 };
+
 /* ========================= UTILITAIRES =================================== */
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -843,12 +853,12 @@ function buildSetup(level) {
   };
   if (level <= 1) {
     setup.generationConfig.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } };
-    setup.tools = [{ functionDeclarations: [EMOTION_FN] }];
+    setup.tools = [{ functionDeclarations: [EMOTION_FN, SEARCH_FN] }];
   }
   if (level <= 0) {
     setup.realtimeInputConfig = {
       automaticActivityDetection: {
-        startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+        startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
         endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
         prefixPaddingMs: 150,
         silenceDurationMs: 650
@@ -968,18 +978,56 @@ function handleServerMessage(msg) {
   if (sc.generationComplete || sc.turnComplete) turnComplete();
 }
 
-function handleToolCall(tc) {
+/* ===== handleToolCall : gestion de set_emotion et web_search ===== */
+async function handleToolCall(tc) {
   const responses = [];
   for (const fc of (tc.functionCalls || [])) {
     if (fc.name === 'set_emotion') {
       const em = normEmotion(fc.args && fc.args.emotion);
       if (em) { eyes.lastToolEmotionAt = now(); react(em, 9000); }
       responses.push({ id: fc.id, name: fc.name, response: { result: 'ok' } });
+    } else if (fc.name === 'web_search') {
+      try {
+        const results = await langSearch(String((fc.args && fc.args.query) || '').trim());
+        responses.push({ id: fc.id, name: fc.name, response: { results } });
+      } catch (e) {
+        log.warn('LangSearch :', errText(e));
+        responses.push({ id: fc.id, name: fc.name, response: { error: errText(e), results: [] } });
+      }
     } else {
       responses.push({ id: fc.id, name: fc.name, response: { error: 'fonction inconnue' } });
     }
   }
   if (responses.length) wsSend({ toolResponse: { functionResponses: responses } });
+}
+
+/* ===== Fonction langSearch (appel HTTP vers LangSearch) ===== */
+async function langSearch(query) {
+  if (!LANGSEARCH_API_KEY || /VOTRE|YOUR|XXXX/i.test(LANGSEARCH_API_KEY)) {
+    throw new Error('Clé API LangSearch non configurée (LANGSEARCH_API_KEY).');
+  }
+  if (!query) throw new Error('Requête vide.');
+  const res = await fetch(LANGSEARCH_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${LANGSEARCH_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      query,
+      freshness: 'noLimit',   // 'oneDay' | 'oneWeek' | 'oneMonth' | 'oneYear' | 'noLimit'
+      summary: true,          // LangSearch renvoie un résumé lisible par Gemini
+      count: LANGSEARCH_COUNT
+    })
+  });
+  if (!res.ok) throw new Error(`LangSearch HTTP ${res.status}`);
+  const data = await res.json();
+  const pages = (data && data.data && data.data.webPages && data.data.webPages.value) || [];
+  return pages.slice(0, LANGSEARCH_COUNT).map(p => ({
+    title:   p.name    || '',
+    url:     p.url     || '',
+    snippet: p.summary || p.snippet || ''
+  }));
 }
 
 // Secours si le modèle ne déclenche pas set_emotion : indices dans ce que NOVA dit
@@ -1239,6 +1287,14 @@ startLoop();
 
 if (KEY_OK) log.warn('Votre clé API Gemini est écrite dans ce fichier : elle est visible dans le code source. Utilisez une clé restreinte ou des jetons éphémères en production.');
 else log.warn('Aucune clé API Gemini : les yeux et le suivi du regard fonctionnent, mais la voix nécessite GEMINI_API_KEY (en haut de index.html).');
+
+/* ===== Vérification LangSearch au démarrage ===== */
+if (!LANGSEARCH_API_KEY || /VOTRE|YOUR|XXXX/i.test(LANGSEARCH_API_KEY)) {
+  log.warn('Aucune clé LangSearch : NOVA ne pourra pas chercher sur Internet (LANGSEARCH_API_KEY).');
+} else {
+  log.info('LangSearch activé (recherche web).');
+}
+
 log.info('NOVA prête.');
 })();
 </script>
