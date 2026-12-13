@@ -81,6 +81,8 @@
 
 /* ========================= CONFIGURATION ================================= */
 const GEMINI_API_KEY = 'AQ.Ab8RN6I2qDoUTOPs8hwtuDocyIdlpKQglirQo4HoF5eKsSvZxA';          // ← à remplacer
+const LANGSEARCH_API_KEY = 'sk-665684b96fec460ab3c62d4af0264280';
+
 const GEMINI_MODELS  = ['gemini-4-live', 'gemini-3.8-live']; // essayés dans l'ordre
 const GEMINI_VOICE   = 'Aoede';                         // voix prédéfinie Gemini
 const GREET_ON_START = true;                            // NOVA salue quand on active le micro
@@ -121,7 +123,20 @@ const EMOTION_FN = {
     required: ['emotion']
   }
 };
-
+const SEARCH_WEB_FN = {
+  name: 'search_web',
+  description: "Recherche des informations actuelles sur Internet avec LangSearch. Utilise cette fonction pour les actualités, les informations récentes, les prix, les événements ou lorsqu'une recherche Web est nécessaire.",
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      query: {
+        type: 'STRING',
+        description: "La question ou les mots-clés à rechercher sur Internet."
+      }
+    },
+    required: ['query']
+  }
+};
 /* ========================= UTILITAIRES =================================== */
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
